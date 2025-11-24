@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LifeDash - Pro V2</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f3f4f6; }
+        .btn-hover { transition: all 0.2s ease-in-out; }
+        .btn-hover:hover { transform: translateY(-1px); }
+        /* Hide Scrollbar but keep functionality */
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        
+        /* Table Scrollbar */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        
+        .calendar-grid {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr); 
+            grid-auto-rows: minmax(100px, auto); 
+            gap: 1px;
+            background-color: #e2e8f0; 
+            border: 1px solid #e2e8f0;
+        }
+        .calendar-cell {
+            background-color: white;
+            min-height: 100px;
+            padding: 4px;
+            display: flex;
+            flex-direction: column;
+        }
+        .calendar-header {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            text-align: center;
+            font-weight: 600;
+            padding-bottom: 10px;
+            color: #64748b;
+        }
+        .fade-in { animation: fadeIn 0.5s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        
+        .spinner { border: 2px solid #f3f3f3; border-top: 2px solid #3498db; border-radius: 50%; width: 12px; height: 12px; animation: spin 1s linear infinite; display: inline-block; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body class="text-slate-700 pb-20">
+
+    <nav class="bg-white shadow-sm sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 h-14 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+                <div class="bg-blue-600 rounded p-1 text-white"><i class="fa-solid fa-layer-group"></i></div>
+                <span class="font-bold text-lg text-slate-800">LifeDash</span>
+            </div>
+            <div class="text-xs font-medium text-slate-500" id="currentDateDisplay"></div>
+        </div>
+    </nav>
+
+    <main class="max-w-7xl mx-auto px-4 py-6 space-y-8">
+
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <div class="lg:col-span-4 bg-white rounded-xl shadow-sm border border-slate-100 p-5 h-full flex flex-col">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="font-bold text-slate-800"><i class="fa-solid fa-check text-blue-500 mr-2"></i>Tasks</h2>
+                    <button onclick="openTaskModal()" class="bg-blue-100 text-blue-600 px-2 py-1 rounded text-xs font-bold hover:bg-blue-200 btn-hover">+ Add</button>
+                </div>
+                
+                <div class="flex gap-2 mb-3 overflow-x-auto no-scrollbar pb-2">
+                    <button class="px-3 py-1 text-xs font-medium bg-slate-100 hover:bg-slate-200 rounded-full whitespace-nowrap transition" onclick="filterTasks('all')">All</button>
+                    <button class="px-3 py-1 text-xs font-medium bg-red-50 text-red-600 hover:bg-red-100 rounded-full whitespace-nowrap transition" onclick="filterTasks('Work')">Work</button>
+                    <button class="px-3 py-1 text-xs font-medium bg-green-50 text-green-600 hover:bg-green-100 rounded-full whitespace-nowrap transition" onclick="filterTasks('Personal')">Personal</button>
+                    <button class="px-3 py-1 text-xs font-medium bg-blue-50 text-blue-600 hover:bg-blue-100 rounded-full whitespace-nowrap transition" onclick="filterTasks('School')">School</button>
+                    <button class="px-3 py-1 text-xs font-medium bg-purple-50 text-purple-600 hover:bg-purple-100 rounded-full whitespace-nowrap transition" onclick="filterTasks('UIUC summer course')">UIUC Summer</button>
+                </div>
+
+                <div id="taskList" class="flex-1 overflow-y-auto max-h-[400px] space-y-2 pr-1">
+                    </div>
+            </div>
+
+            <div class="lg:col-span-8 bg-white rounded-xl shadow-sm border border-slate-100 p-5 h-full flex flex-col">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="font-bold text-slate-800"><i class="fa-regular fa-calendar text-indigo-500 mr-2"></i>Schedule</h2>
+                    <div class="flex gap-2 items-center">
+                        <button onclick="changeMonth(-1)" class="w-6 h-6 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center transition"><i class="fa-solid fa-chevron-left text-xs"></i></button>
+                        <span id="calendarMonthLabel" class="text-sm font-bold w-24 text-center"></span>
+                        <button onclick="changeMonth(1)" class="w-6 h-6 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center transition"><i class="fa-solid fa-chevron-right text-xs"></i></button>
+                    </div>
+                </div>
+                <div class="overflow-x-auto">
+                    <div class="calendar-header" style="min-width: 600px;">
+                        <div class="text-red-400">Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div>
+                    </div>
+                    <div id="calendarGrid" class="calendar-grid rounded-lg overflow-hidden" style="min-width: 600px;"></div>
+                </div>
+            </div>
+        </section>
+
+        <section>
+            <div class="flex flex-col sm:flex-row justify-between items-end mb-4 gap-3">
+                <div class="flex items-center gap-4">
+                    <h2 class="text-xl font-bold text-slate-800">Expense Tracker</h2>
+                    
+                    <div class="flex items-center bg-white border border-slate-200 rounded-lg px-2 py-1 shadow-sm">
+                        <button onclick="changeExpenseMonth(-1)" class="w-6 h-6 flex items-center justify-center text-slate-500 hover:text-slate-800"><i class="fa-solid fa-chevron-left text-xs"></i></button>
+                        <span id="expenseMonthLabel" class="text-sm font-bold w-32 text-center text-slate-700 mx-2">Nov 2025</span>
+                        <button onclick="changeExpenseMonth(1)" class="w-6 h-6 flex items-center justify-center text-slate-500 hover:text-slate-800"><i class="fa-solid fa-chevron-right text-xs"></i></button>
+                    </div>
+                </div>
+                
+                <button onclick="openExpenseModal()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded text-sm font-medium btn-hover">+ Log Expense</button>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <div class="lg:col-span-1 space-y-4">
+                    <div class="grid grid-cols-2 gap-3">
+                        <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-100">
+                            <div class="text-[10px] font-bold text-slate-400 uppercase">Selected Month</div>
+                            <div class="text-xl font-bold text-slate-800 mt-1" id="monthlyTotal">NT$0</div>
+                        </div>
+                        <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-100">
+                            <div class="text-[10px] font-bold text-slate-400 uppercase">EasyCard Bal</div>
+                            <div class="text-xl font-bold text-emerald-600 mt-1" id="easyCardTotal">NT$0</div>
+                        </div>
+                    </div>
+                    <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-100 flex justify-center flex-col items-center">
+                        <h3 class="text-xs font-bold text-slate-400 uppercase mb-2">Category Breakdown</h3>
+                        <div class="w-40 h-40"><canvas id="expenseChart"></canvas></div>
+                    </div>
+                </div>
+                <div class="lg:col-span-2 bg-white rounded-xl shadow-sm border border-slate-100 overflow-hidden flex flex-col">
+                    <div class="overflow-x-auto flex-1">
+                        <table class="w-full text-left text-sm whitespace-nowrap">
+                            <thead class="bg-slate-50 text-slate-500">
+                                <tr><th class="px-4 py-3">Date</th><th class="px-4 py-3">Category</th><th class="px-4 py-3">Note</th><th class="px-4 py-3 text-right">Amount</th><th class="px-4 py-3 text-center">Del</th></tr>
+                            </thead>
+                            <tbody id="expenseTableBody" class="divide-y divide-slate-100">
+                                </tbody>
+                        </table>
+                    </div>
+                    <div id="expenseEmptyState" class="hidden p-8 text-center text-slate-400 text-sm">
+                        No expenses recorded for this month.
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section>
+            <div class="flex flex-col md:flex-row justify-between items-start md:items-end mb-4 gap-2">
+                <div>
+                    <h2 class="text-xl font-bold text-slate-800 flex items-center gap-2">
+                        Stock Portfolio 
+                        <span id="updateIndicator" class="text-[10px] bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full font-normal">Waiting...</span>
+                    </h2>
+                    <p class="text-xs text-slate-500 mt-1">Source: Yahoo Finance Proxy (Auto-Updates every 60s)</p>
+                </div>
+                <div class="flex gap-4 items-end">
+                    <div class="text-right hidden sm:block">
+                        <div class="text-[10px] text-slate-400">Total Value</div>
+                        <div class="text-lg font-bold" id="totalPortfolioValue">NT$0</div>
+                    </div>
+                    <div class="text-right hidden sm:block">
+                        <div class="text-[10px] text-slate-400">Unrealized P/L</div>
+                        <div class="text-lg font-bold" id="totalUnrealizedPL">NT$0</div>
+                    </div>
+                    <button onclick="openStockModal('buy')" class="bg-slate-800 text-white px-4 py-2 rounded text-sm font-medium hover:bg-black btn-hover">Trade</button>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-xl shadow-sm border border-slate-100 overflow-hidden mb-6">
+                <div class="px-4 py-3 border-b border-slate-100 bg-slate-50 flex justify-between">
+                    <h3 class="font-bold text-sm text-slate-700">Current Holdings</h3>
+                    <button onclick="refreshStockPrices()" class="text-blue-600 text-xs hover:underline"><i class="fa-solid fa-rotate"></i> Refresh Now</button>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-sm whitespace-nowrap">
+                        <thead class="text-slate-500 font-semibold border-b border-slate-200">
+                            <tr>
+                                <th class="px-4 py-3">Symbol</th>
+                                <th class="px-4 py-3 text-right">Shares</th>
+                                <th class="px-4 py-3 text-right">Avg Cost</th>
+                                <th class="px-4 py-3 text-right">Price (Live)</th>
+                                <th class="px-4 py-3 text-right">Mkt Value</th>
+                                <th class="px-4 py-3 text-right">P/L</th>
+                                <th class="px-4 py-3 text-right">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="stockHoldingsBody" class="divide-y divide-slate-100"></tbody>
+                    </table>
+                </div>
+            </div>
+            
+            <div class="bg-white rounded-xl shadow-sm border border-slate-100 overflow-hidden">
+                <div class="px-4 py-3 border-b border-slate-100 bg-slate-50">
+                    <h3 class="font-bold text-sm text-slate-700">History</h3>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-sm whitespace-nowrap">
+                        <thead class="text-slate-500 font-semibold border-b border-slate-200">
+                            <tr>
+                                <th class="px-4 py-3">Date</th>
+                                <th class="px-4 py-3">Type</th>
+                                <th class="px-4 py-3">Symbol</th>
+                                <th class="px-4 py-3 text-right">Shares</th>
+                                <th class="px-4 py-3 text-right">Price</th>
+                                <th class="px-4 py-3 text-right">Realized P/L</th>
+                            </tr>
+                        </thead>
+                        <tbody id="stockHistoryBody" class="divide-y divide-slate-100"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <div id="taskModal" class="fixed inset-0 bg-black/40 hidden items-center justify-center z-50 p-4 backdrop-blur-sm">
+        <div class="bg-white rounded-xl shadow-xl w-full max-w-sm p-6 fade-in">
+            <h3 class="font-bold text-lg mb-4">Add Task</h3>
+            <div class="space-y-3">
+                <input type="text" id="taskTitle" class="w-full border p-2 rounded focus:ring-2 focus:ring-blue-500 outline-none" placeholder="Title">
+                <input type="date" id="taskDate" class="w-full border p-2 rounded focus:ring-2 focus:ring-blue-500 outline-none">
+                <select id="taskCategory" class="w-full border p-2 rounded bg-white focus:ring-2 focus:ring-blue-500 outline-none">
+                    <option value="Personal">Personal</option>
+                    <option value="Work">Work</option>
+                    <option value="School">School</option>
+                    <option value="UIUC summer course">UIUC Summer Course</option>
+                </select>
+            </div>
+            <div class="flex justify-end gap-2 mt-5">
+                <button onclick="closeModals()" class="text-slate-500 px-3 py-1 font-medium hover:text-slate-700">Cancel</button>
+                <button onclick="saveTask()" class="bg-blue-600 text-white px-4 py-1 rounded font-medium hover:bg-blue-700 btn-hover">Save</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="expenseModal" class="fixed inset-0 bg-black/40 hidden items-center justify-center z-50 p-4 backdrop-blur-sm">
+        <div class="bg-white rounded-xl shadow-xl w-full max-w-sm p-6 fade-in">
+            <h3 class="font-bold text-lg mb-4">Log Expense</h3>
+            <div class="space-y-3">
+                <div class="flex gap-2">
+                    <input type="date" id="expenseDate" class="w-full border p-2 rounded focus:ring-2 focus:ring-emerald-500 outline-none">
+                    <input type="number" id="expenseAmount" class="w-full border p-2 rounded focus:ring-2 focus:ring-emerald-500 outline-none" placeholder="Amount">
+                </div>
+                <select id="expenseCategory" class="w-full border p-2 rounded bg-white focus:ring-2 focus:ring-emerald-500 outline-none">
+                    <option value="Food">Food</option>
+                    <option value="Transport">Transport</option>
+                    <option value="Shopping">Shopping</option>
+                    <option value="Housing">Housing</option>
+                    <option value="School">School/Edu</option>
+                    <option value="EasyCardTopUp">EasyCard Top-Up</option>
+                    <option value="EasyCardSpend">EasyCard Spend</option>
+                    <option value="Other">Other</option>
+                </select>
+                <input type="text" id="expenseNote" class="w-full border p-2 rounded focus:ring-2 focus:ring-emerald-500 outline-none" placeholder="Note">
+            </div>
+            <div class="flex justify-end gap-2 mt-5">
+                <button onclick="closeModals()" class="text-slate-500 px-3 py-1 font-medium hover:text-slate-700">Cancel</button>
+                <button onclick="saveExpense()" class="bg-emerald-600 text-white px-4 py-1 rounded font-medium hover:bg-emerald-700 btn-hover">Save</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="stockModal" class="fixed inset-0 bg-black/40 hidden items-center justify-center z-50 p-4 backdrop-blur-sm">
+        <div class="bg-white rounded-xl shadow-xl w-full max-w-sm p-6 fade-in">
+            <h3 class="font-bold text-lg mb-4">Trade Stock</h3>
+            <div class="flex gap-2 mb-4">
+                <button id="btnModeBuy" onclick="setStockMode('buy')" class="flex-1 py-1 rounded border border-emerald-600 bg-emerald-600 text-white font-medium transition">BUY</button>
+                <button id="btnModeSell" onclick="setStockMode('sell')" class="flex-1 py-1 rounded border border-slate-200 text-slate-500 font-medium transition">SELL</button>
+            </div>
+            <div class="space-y-3">
+                <input type="text" id="stockSymbol" class="w-full border p-2 rounded uppercase focus:ring-2 focus:ring-slate-500 outline-none" placeholder="Symbol (e.g. 2330.TW, AAPL)">
+                <div class="flex gap-2">
+                    <input type="number" id="stockShares" class="w-full border p-2 rounded focus:ring-2 focus:ring-slate-500 outline-none" placeholder="Shares">
+                    <input type="number" id="stockPrice" class="w-full border p-2 rounded focus:ring-2 focus:ring-slate-500 outline-none" placeholder="Price">
+                </div>
+            </div>
+            <div class="flex justify-end gap-2 mt-5">
+                <button onclick="closeModals()" class="text-slate-500 px-3 py-1 font-medium hover:text-slate-700">Cancel</button>
+                <button onclick="executeTrade()" class="bg-slate-800 text-white px-4 py-1 rounded font-medium hover:bg-black btn-hover">Confirm</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- GLOBAL STATE ---
+        let state = {
+            tasks: [], expenses: [], holdings: [], transactions: [],
+            stockData: {}, // { '2330.TW': { price: 1000, currency: 'NT$' } }
+            currentMonth: new Date().getMonth(), 
+            currentYear: new Date().getFullYear(),
+            // Expense Tracker Specific Month State
+            expenseMonth: new Date().getMonth(),
+            expenseYear: new Date().getFullYear()
+        };
+
+        const initialData = {
+            tasks: [
+                { id: 1, title: "Register for classes", date: new Date().toISOString().split('T')[0], category: "School", completed: false },
+                { id: 2, title: "Submit Final Project", date: new Date().toISOString().split('T')[0], category: "UIUC summer course", completed: false }
+            ],
+            expenses: [
+                { id: 1, date: new Date().toISOString().split('T')[0], amount: 120, category: "Food", note: "Lunch" }
+            ],
+            holdings: [
+                { symbol: "2330.TW", shares: 1000, avgCost: 800 }, // Taiwan Stock
+                { symbol: "AAPL", shares: 10, avgCost: 150 },      // US Stock
+                { symbol: "0050.TW", shares: 500, avgCost: 120 }   // ETF
+            ]
+        };
+
+        // --- CORE FUNCTIONS ---
+        function init() {
+            const saved = localStorage.getItem('lifeDashState_v3');
+            if (saved) state = { ...state, ...JSON.parse(saved) };
+            else {
+                state.tasks = initialData.tasks;
+                state.expenses = initialData.expenses;
+                state.holdings = initialData.holdings;
+            }
+            
+            // Sync expense date with current real date on load (optional, good for UX)
+            state.expenseMonth = new Date().getMonth();
+            state.expenseYear = new Date().getFullYear();
+
+            document.getElementById('currentDateDisplay').innerText = new Date().toDateString();
+            
+            renderTasks(); renderCalendar(); renderExpenses();
+            refreshStockPrices(); // First fetch
+            setInterval(refreshStockPrices, 60000); // Auto-update loop
+        }
+
+        function saveData() {
+            localStorage.setItem('lifeDashState_v3', JSON.stringify(state));
+            renderTasks(); renderCalendar(); renderExpenses(); renderStocks();
+        }
+
+        // --- STOCK LOGIC (YAHOO PROXY) ---
+        async function refreshStockPrices() {
+            const updateEl = document.getElementById('updateIndicator');
+            updateEl.innerHTML = '<span class="spinner"></span> Updating...';
+            
+            const symbols = [...new Set(state.holdings.map(h => h.symbol))];
+            if (symbols.length === 0) {
+                updateEl.innerText = "No stocks";
+                return;
+            }
+
+            for (let sym of symbols) {
+                try {
+                    const yahooUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${sym}?interval=1d&range=1d`;
+                    const proxyUrl = `https://api.allorigins.win/raw?url=${encodeURIComponent(yahooUrl)}`;
+                    
+                    const res = await fetch(proxyUrl);
+                    if(!res.ok) throw new Error('Proxy Error');
+                    const data = await res.json();
+                    
+                    const meta = data.chart.result[0].meta;
+                    const price = meta.regularMarketPrice;
+                    const currency = meta.currency === 'TWD' ? 'NT$' : '$';
+                    
+                    state.stockData[sym] = { price: price, currency: currency };
+                } catch (e) {
+                    console.error(`Failed to fetch ${sym}`, e);
+                }
+            }
+
+            const timeStr = new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+            updateEl.innerText = `Updated: ${timeStr}`;
+            updateEl.classList.remove('text-slate-500');
+            updateEl.classList.add('text-emerald-600', 'bg-emerald-50');
+            renderStocks();
+        }
+
+        function renderStocks() {
+            const tbody = document.getElementById('stockHoldingsBody');
+            tbody.innerHTML = '';
+            
+            let totalVal = 0; 
+            let totalUnrealized = 0; 
+            const USD_RATE = 32.5; 
+
+            state.holdings.forEach(h => {
+                const data = state.stockData[h.symbol] || { price: h.avgCost, currency: h.symbol.includes('.TW')?'NT$':'$' };
+                const cur = data.currency;
+                const price = data.price;
+                
+                const mktVal = price * h.shares;
+                const pl = (price - h.avgCost) * h.shares;
+                const isGain = pl >= 0;
+
+                if (cur === '$') {
+                    totalVal += mktVal * USD_RATE;
+                    totalUnrealized += pl * USD_RATE;
+                } else {
+                    totalVal += mktVal;
+                    totalUnrealized += pl;
+                }
+
+                tbody.innerHTML += `
+                    <tr class="hover:bg-slate-50 border-b border-slate-50 last:border-0 transition">
+                        <td class="px-4 py-3 font-bold text-slate-700">${h.symbol}</td>
+                        <td class="px-4 py-3 text-right text-slate-600">${h.shares.toLocaleString()}</td>
+                        <td class="px-4 py-3 text-right text-slate-400">${cur}${h.avgCost.toFixed(2)}</td>
+                        <td class="px-4 py-3 text-right font-bold text-slate-800">${cur}${price.toFixed(2)}</td>
+                        <td class="px-4 py-3 text-right text-slate-600">${cur}${mktVal.toLocaleString(undefined,{maximumFractionDigits:0})}</td>
+                        <td class="px-4 py-3 text-right font-bold ${isGain?'text-emerald-600':'text-red-500'}">
+                            ${isGain?'+':''}${pl.toLocaleString(undefined,{maximumFractionDigits:0})}
+                        </td>
+                        <td class="px-4 py-3 text-right">
+                            <button onclick="tradeInit('${h.symbol}')" class="text-xs bg-slate-100 hover:bg-slate-200 px-2 py-1 rounded text-slate-600 font-medium">Trade</button>
+                        </td>
+                    </tr>
+                `;
+            });
+
+            document.getElementById('totalPortfolioValue').innerText = `~NT$${totalVal.toLocaleString(undefined,{maximumFractionDigits:0})}`;
+            const plEl = document.getElementById('totalUnrealizedPL');
+            plEl.innerText = `~NT$${totalUnrealized.toLocaleString(undefined,{maximumFractionDigits:0})}`;
+            plEl.className = `text-lg font-bold ${totalUnrealized>=0?'text-emerald-600':'text-red-600'}`;
+            
+            renderTransactions();
+        }
+
+        function renderTransactions() {
+            const tbody = document.getElementById('stockHistoryBody');
+            tbody.innerHTML = '';
+            [...state.transactions].reverse().forEach(t => {
+                const isGain = t.realizedPL >= 0;
+                const cur = t.symbol.includes('.TW') ? 'NT$' : '$';
+                tbody.innerHTML += `
+                    <tr class="border-b border-slate-50 last:border-0">
+                        <td class="px-4 py-3 text-slate-500">${t.date}</td>
+                        <td class="px-4 py-3 font-bold ${t.type==='BUY'?'text-emerald-600':'text-red-500'}">${t.type}</td>
+                        <td class="px-4 py-3 font-bold">${t.symbol}</td>
+                        <td class="px-4 py-3 text-right">${t.shares}</td>
+                        <td class="px-4 py-3 text-right">${cur}${t.price}</td>
+                        <td class="px-4 py-3 text-right font-bold ${isGain?'text-emerald-600':'text-red-500'}">${t.realizedPL?cur+t.realizedPL.toLocaleString():'-'}</td>
+                    </tr>
+                `;
+            });
+        }
+
+        // --- STOCK TRADE LOGIC ---
+        let tradeMode = 'buy';
+        function setStockMode(m) {
+            tradeMode = m;
+            document.getElementById('btnModeBuy').className = m==='buy' ? "flex-1 py-1 rounded border border-emerald-600 bg-emerald-600 text-white font-medium transition" : "flex-1 py-1 rounded border border-slate-200 text-slate-500 font-medium transition";
+            document.getElementById('btnModeSell').className = m==='sell' ? "flex-1 py-1 rounded border border-red-600 bg-red-600 text-white font-medium transition" : "flex-1 py-1 rounded border border-slate-200 text-slate-500 font-medium transition";
+        }
+        function tradeInit(sym) { document.getElementById('stockSymbol').value = sym; setStockMode('sell'); openStockModal(); }
+        
+        function executeTrade() {
+            const sym = document.getElementById('stockSymbol').value.toUpperCase();
+            const shares = parseInt(document.getElementById('stockShares').value);
+            const price = parseFloat(document.getElementById('stockPrice').value);
+            if(!sym || !shares || !price) return alert("Fill all fields");
+
+            const existing = state.holdings.find(h => h.symbol === sym);
+            if(tradeMode === 'buy') {
+                if(existing) {
+                    existing.avgCost = ((existing.shares * existing.avgCost) + (shares * price)) / (existing.shares + shares);
+                    existing.shares += shares;
+                } else {
+                    state.holdings.push({ symbol: sym, shares, avgCost: price });
+                }
+                state.transactions.push({ date: new Date().toISOString().split('T')[0], type: 'BUY', symbol: sym, shares, price, realizedPL: null });
+            } else {
+                if(!existing || existing.shares < shares) return alert("Not enough shares");
+                const pl = (price - existing.avgCost) * shares;
+                existing.shares -= shares;
+                if(existing.shares === 0) state.holdings = state.holdings.filter(h => h.symbol !== sym);
+                state.transactions.push({ date: new Date().toISOString().split('T')[0], type: 'SELL', symbol: sym, shares, price, realizedPL: pl });
+            }
+            saveData(); closeModals(); refreshStockPrices();
+        }
+
+        // --- TASK MODULE (Updated with new filters) ---
+        let taskFilter = 'all';
+
+        function filterTasks(cat) {
+            taskFilter = cat;
+            renderTasks();
+        }
+
+        function renderTasks() {
+            const list = document.getElementById('taskList'); list.innerHTML = '';
+            
+            const filtered = state.tasks.filter(t => {
+                if (taskFilter === 'all') return true;
+                return t.category === taskFilter;
+            });
+
+            // Define colors for categories
+            const catColors = {
+                'Work': 'bg-red-100 text-red-600',
+                'Personal': 'bg-green-100 text-green-600',
+                'School': 'bg-blue-100 text-blue-600',
+                'UIUC summer course': 'bg-purple-100 text-purple-600',
+                'Other': 'bg-gray-100 text-gray-600'
+            };
+
+            filtered.forEach(t => {
+                const badgeClass = catColors[t.category] || catColors['Other'];
+                
+                list.innerHTML += `
+                    <div class="flex justify-between items-center bg-slate-50 p-3 rounded-lg border border-slate-100 group btn-hover fade-in">
+                        <div class="flex items-center gap-3 overflow-hidden">
+                            <button onclick="toggleTask(${t.id})" class="w-5 h-5 min-w-[1.25rem] rounded border ${t.completed?'bg-blue-500 border-blue-500':'bg-white'} flex items-center justify-center text-white text-xs transition"><i class="fa-solid fa-check"></i></button>
+                            <div class="flex flex-col overflow-hidden">
+                                <span class="${t.completed?'line-through text-slate-400':''} text-sm font-medium truncate">${t.title}</span>
+                                <div class="flex gap-2 mt-0.5">
+                                    <span class="text-[10px] px-1.5 py-0.5 rounded ${badgeClass} font-bold">${t.category}</span>
+                                    <span class="text-[10px] text-slate-400">${t.date}</span>
+                                </div>
+                            </div>
+                        </div>
+                        <button onclick="delTask(${t.id})" class="text-slate-300 hover:text-red-500 transition opacity-0 group-hover:opacity-100 px-2"><i class="fa-solid fa-trash"></i></button>
+                    </div>`;
+            });
+        }
+        function saveTask() { state.tasks.push({ id: Date.now(), title: document.getElementById('taskTitle').value, date: document.getElementById('taskDate').value, category: document.getElementById('taskCategory').value, completed: false }); saveData(); closeModals(); }
+        function toggleTask(id) { const t = state.tasks.find(x => x.id === id); t.completed = !t.completed; saveData(); }
+        function delTask(id) { if(confirm('Del?')) { state.tasks = state.tasks.filter(x => x.id !== id); saveData(); } }
+
+        // --- EXPENSE MODULE (Updated with Month Navigation) ---
+        
+        function changeExpenseMonth(delta) {
+            state.expenseMonth += delta;
+            if(state.expenseMonth > 11) { state.expenseMonth = 0; state.expenseYear++; }
+            if(state.expenseMonth < 0) { state.expenseMonth = 11; state.expenseYear--; }
+            renderExpenses();
+        }
+
+        function renderExpenses() {
+            const tbody = document.getElementById('expenseTableBody'); tbody.innerHTML = '';
+            const sorted = [...state.expenses].sort((a,b)=>new Date(b.date)-new Date(a.date));
+            let mTotal = 0, ecTotal = 0, cats = {};
+            
+            // Filter String based on selected Expense Month State
+            const targetMonthStr = `${state.expenseYear}-${String(state.expenseMonth+1).padStart(2,'0')}`;
+            
+            // Update Label
+            const dateObj = new Date(state.expenseYear, state.expenseMonth, 1);
+            document.getElementById('expenseMonthLabel').innerText = dateObj.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+
+            let hasEntries = false;
+
+            sorted.forEach(e => {
+                // Calculate EasyCard Balance (Total, all time)
+                if(e.category === 'EasyCardTopUp') ecTotal += e.amount;
+                else if(e.category === 'EasyCardSpend') ecTotal -= e.amount;
+
+                // Check if this expense belongs to selected month
+                // Note: Expense date format is YYYY-MM-DD
+                if (e.date.startsWith(targetMonthStr)) {
+                    // Add to table
+                    hasEntries = true;
+                    // Calculate Monthly Spending (Excluding TopUps/Spends if you prefer, usually Spend is counted)
+                    // Logic: TopUp is transfer, Spend is expense. 
+                    if(e.category !== 'EasyCardTopUp' && e.category !== 'EasyCardSpend') {
+                        mTotal += e.amount;
+                        cats[e.category] = (cats[e.category]||0)+e.amount;
+                    } else if (e.category === 'EasyCardSpend') {
+                        // Option: Include EC Spend in monthly total? Usually yes.
+                        // Let's include it for cleaner tracking
+                        // mTotal += e.amount; 
+                        // cats['Transport(EC)'] = (cats['Transport(EC)']||0)+e.amount;
+                    }
+
+                    tbody.innerHTML += `<tr class="hover:bg-slate-50 transition"><td class="px-4 py-3 text-slate-600">${e.date}</td><td class="px-4 py-3"><span class="bg-slate-100 text-slate-600 text-xs px-2 py-1 rounded-full">${e.category}</span></td><td class="px-4 py-3 text-slate-400 text-xs">${e.note||''}</td><td class="px-4 py-3 text-right font-bold text-slate-700">NT$${e.amount}</td><td class="px-4 py-3 text-center"><button onclick="delExp(${e.id})" class="text-slate-300 hover:text-red-500"><i class="fa-solid fa-trash"></i></button></td></tr>`;
+                }
+            });
+
+            // Show/Hide Empty State
+            const emptyState = document.getElementById('expenseEmptyState');
+            if(!hasEntries) {
+                emptyState.classList.remove('hidden');
+            } else {
+                emptyState.classList.add('hidden');
+            }
+
+            document.getElementById('monthlyTotal').innerText = `NT$${mTotal.toLocaleString()}`;
+            document.getElementById('easyCardTotal').innerText = `NT$${ecTotal.toLocaleString()}`; // This remains global balance
+            renderChart(cats);
+        }
+        
+        function saveExpense() { state.expenses.push({ id: Date.now(), date: document.getElementById('expenseDate').value, amount: parseFloat(document.getElementById('expenseAmount').value), category: document.getElementById('expenseCategory').value, note: document.getElementById('expenseNote').value }); saveData(); closeModals(); }
+        function delExp(id) { if(confirm('Del?')) { state.expenses = state.expenses.filter(x => x.id !== id); saveData(); } }
+
+        // --- CALENDAR RENDER ---
+        function renderCalendar() {
+            const grid = document.getElementById('calendarGrid'); grid.innerHTML = '';
+            const label = document.getElementById('calendarMonthLabel');
+            const dt = new Date(state.currentYear, state.currentMonth, 1);
+            label.innerText = dt.toLocaleDateString('en-US',{month:'short'});
+            const startDay = dt.getDay();
+            const daysInM = new Date(state.currentYear, state.currentMonth+1, 0).getDate();
+
+            for(let i=0; i<startDay; i++) grid.innerHTML += `<div class="bg-slate-50/50 border-t border-r border-slate-100"></div>`;
+            for(let d=1; d<=daysInM; d++) {
+                const dateStr = `${state.currentYear}-${String(state.currentMonth+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+                const tasks = state.tasks.filter(t => t.date === dateStr);
+                
+                // Simplified task dots for calendar to save space
+                const taskHtml = tasks.map(t => {
+                    let color = 'bg-blue-100 text-blue-700';
+                    if(t.category === 'Work') color = 'bg-red-100 text-red-700';
+                    if(t.category === 'Personal') color = 'bg-green-100 text-green-700';
+                    if(t.category === 'UIUC summer course') color = 'bg-purple-100 text-purple-700';
+                    return `<div class="text-[9px] truncate ${color} px-1 rounded mb-0.5">${t.title}</div>`
+                }).join('');
+                
+                grid.innerHTML += `<div class="calendar-cell border-t border-r border-slate-100 hover:bg-slate-50 transition"><div class="text-xs font-bold text-slate-500 mb-1">${d}</div>${taskHtml}</div>`;
+            }
+        }
+        function changeMonth(d) { state.currentMonth += d; if(state.currentMonth>11){state.currentMonth=0;state.currentYear++} if(state.currentMonth<0){state.currentMonth=11;state.currentYear--} renderCalendar(); }
+        
+        // --- UTIL ---
+        function openTaskModal() { document.getElementById('taskModal').classList.remove('hidden'); document.getElementById('taskModal').classList.add('flex'); }
+        function openExpenseModal() { document.getElementById('expenseModal').classList.remove('hidden'); document.getElementById('expenseModal').classList.add('flex'); }
+        function openStockModal(m) { setStockMode(m); document.getElementById('stockModal').classList.remove('hidden'); document.getElementById('stockModal').classList.add('flex'); }
+        function closeModals() { document.querySelectorAll('.fixed').forEach(e => {e.classList.add('hidden'); e.classList.remove('flex')}); }
+        let chartInst=null;
+        function renderChart(data) {
+            const ctx = document.getElementById('expenseChart').getContext('2d');
+            if(chartInst) chartInst.destroy();
+            chartInst = new Chart(ctx, { type: 'doughnut', data: { labels: Object.keys(data), datasets: [{ data: Object.values(data), backgroundColor: ['#3b82f6','#10b981','#f59e0b','#ef4444','#8b5cf6'], borderWidth:0 }] }, options: { plugins: { legend: { display: false } } } });
+        }
+
+        init();
+    </script>
+</body>
+</html>
